@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPF Calculator & Exporter</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f7f6; padding: 20px; color: #333; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #2c3e50; }
+        .input-group { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; }
+        input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 1em; font-weight: bold; transition: 0.3s; }
+        .btn-calc { background-color: #27ae60; color: white; margin-bottom: 10px; }
+        .btn-calc:hover { background-color: #219150; }
+        .btn-export { background-color: #2980b9; color: white; display: none; }
+        .results { margin-top: 30px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: right; }
+        th { background-color: #ecf0f1; text-align: center; }
+        .summary { font-size: 1.2em; font-weight: bold; text-align: center; margin-bottom: 20px; color: #2c3e50; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>GPF Calculator</h2>
+    
+    <div class="input-group">
+        <div>
+            <label>Opening Balance (₹)</label>
+            <input type="number" id="openingBal" value="0">
+        </div>
+        <div>
+            <label>Annual Interest Rate (%)</label>
+            <input type="number" id="intRate" value="7.1" step="0.1">
+        </div>
+        <div>
+            <label>Monthly Subscription (₹)</label>
+            <input type="number" id="monthlySub" value="5000">
+        </div>
+        <div>
+            <label>Period (Years)</label>
+            <input type="number" id="years" value="5">
+        </div>
+    </div>
+
+    <button class="btn-calc" onclick="calculateGPF()">Calculate Closing Balance</button>
+    <button id="exportBtn" class="btn-export" onclick="exportToExcel()">Download Year-wise Excel (CSV)</button>
+
+    <div class="results" id="resultsArea" style="display:none;">
+        <div class="summary" id="finalResult"></div>
+        <table id="yearTable">
+            <thead>
+                <tr>
+                    <th>Year</th>
+                    <th>Opening Bal</th>
+                    <th>Annual Subscription</th>
+                    <th>Interest Earned</th>
+                    <th>Closing Bal</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let reportData = [];
+
+    function calculateGPF() {
+        const openBalInput = parseFloat(document.getElementById('openingBal').value) || 0;
+        const rate = parseFloat(document.getElementById('intRate').value) || 0;
+        const sub = parseFloat(document.getElementById('monthlySub').value) || 0;
+        const years = parseInt(document.getElementById('years').value) || 0;
+
+        let currentOpening = openBalInput;
+        let tableHtml = "";
+        reportData = [];
+
+        for (let i = 1; i <= years; i++) {
+            let yearlySub = sub * 12;
+            
+            // GPF Interest is usually calculated on monthly running balances
+            // Simplified formula: (Sum of monthly balances * rate) / (12 * 100)
+            let sumOfMonthlyBalances = 0;
+            let tempBal = currentOpening;
+            for (let m = 1; m <= 12; m++) {
+                tempBal += sub;
+                sumOfMonthlyBalances += tempBal;
+            }
+            
+            let interestEarned = Math.round((sumOfMonthlyBalances * rate) / (12 * 100));
+            let closingBal = currentOpening + yearlySub + interestEarned;
+
+            tableHtml += `<tr>
+                <td style="text-align:center">${i}</td>
+                <td>₹${currentOpening.toLocaleString()}</td>
+                <td>₹${yearlySub.toLocaleString()}</td>
+                <td>₹${interestEarned.toLocaleString()}</td>
+                <td>₹${closingBal.toLocaleString()}</td>
+            </tr>`;
+
+            reportData.push({
+                Year: i,
+                Opening: currentOpening,
+                Subscription: yearlySub,
+                Interest: interestEarned,
+                Closing: closingBal
+            });
+
+            currentOpening = closingBal;
+        }
+
+        document.getElementById('tableBody').innerHTML = tableHtml;
+        document.getElementById('finalResult').innerHTML = `Final Closing Balance: ₹${currentOpening.toLocaleString()}`;
+        document.getElementById('resultsArea').style.display = 'block';
+        document.getElementById('exportBtn').style.display = 'block';
+    }
+
+    function exportToExcel() {
+        let csvContent = "data:text/csv;charset=utf-8,Year,Opening Balance,Annual Subscription,Interest Earned,Closing Balance\n";
+        
+        reportData.forEach(row => {
+            csvContent += `${row.Year},${row.Opening},${row.Subscription},${row.Interest},${row.Closing}\n`;
+        });
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "GPF_Statement.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+</script>
+
+</body>
+</html>
